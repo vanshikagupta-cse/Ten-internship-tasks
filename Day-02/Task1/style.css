@@ -1,0 +1,17 @@
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px 16px; background: #0a0e1a; color: #e8ecff; font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 960px; margin: 0 auto; }
+.sub { color: #8f9ac4; }
+.search { display: flex; gap: 10px; }
+input { flex: 1; padding: 12px; border-radius: 8px; border: 1.5px solid #232b4d; background: #121830; color: inherit; font: inherit; }
+input.invalid { border-color: #f87171; }
+button { padding: 12px 22px; border: 0; border-radius: 8px; background: #3b82f6; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+button:disabled { opacity: .6; cursor: wait; }
+.error { color: #f87171; min-height: 1.5em; margin: 6px 0; }
+.status { color: #8f9ac4; }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.card { background: #121830; border: 1px solid #232b4d; border-radius: 12px; overflow: hidden; }
+.card img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.card .body { padding: 12px; }
+.card h3 { margin: 0 0 4px; font-size: 1rem; }
+.card p { margin: 0; color: #8f9ac4; font-size: .875rem; }
