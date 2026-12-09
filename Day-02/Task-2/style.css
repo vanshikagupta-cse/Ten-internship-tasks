@@ -1,0 +1,64 @@
+:root { --bg:#0a0e1a; --card:#121830; --line:#232b4d; --text:#e8ecff; --muted:#8f9ac4;
+        --blue:#3b82f6; --ok:#34d399; --err:#f87171; --ease:cubic-bezier(.2,.8,.2,1); }
+* { box-sizing: border-box; }
+body { margin:0; padding:24px 16px; background:var(--bg); color:var(--text); font:16px/1.5 system-ui,sans-serif; }
+main { max-width: 760px; margin: 0 auto; }
+.sub { color: var(--muted); }
+.actions { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:24px; }
+
+/* 1. Button micro-interaction: hover lift, press shrink, loading spinner */
+.btn { position:relative; padding:12px 20px; border:0; border-radius:10px; background:var(--blue); color:#fff;
+       font:inherit; font-weight:600; cursor:pointer; overflow:hidden;
+       transition: transform .18s var(--ease), box-shadow .18s var(--ease); }
+.btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(59,130,246,.35); }
+.btn:active { transform: scale(.96); }
+.btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.btn.loading { pointer-events: none; opacity: .8; }
+.btn.loading::before { content:""; display:inline-block; width:14px; height:14px; margin-right:8px; vertical-align:-2px;
+       border:2px solid rgba(255,255,255,.4); border-top-color:#fff; border-radius:50%; animation: spin .7s linear infinite; }
+
+/* 2. Input: smooth focus + shake on error */
+.field { display:block; margin-bottom:10px; color: var(--muted); }
+input { display:block; width:100%; margin-top:6px; padding:12px; border-radius:10px; border:1.5px solid var(--line);
+        background:var(--card); color:var(--text); font:inherit; transition: border-color .2s, box-shadow .2s; }
+input:focus-visible { outline:none; border-color:var(--blue); box-shadow:0 0 0 4px rgba(59,130,246,.2); }
+input.invalid { border-color: var(--err); animation: shake .35s; }
+.msg { min-height:1.5em; color: var(--err); }
+
+/* 3. Cards: hover lift, and skeleton loading state */
+.cards { display:grid; gap:14px; grid-template-columns: repeat(auto-fit, minmax(200px,1fr)); margin-top:24px; }
+.card { padding:16px; background:var(--card); border:1px solid var(--line); border-radius:12px;
+        transition: transform .25s var(--ease), border-color .25s, box-shadow .25s; }
+.card:hover { transform: translateY(-4px); border-color: var(--blue); box-shadow: 0 12px 24px rgba(0,0,0,.4); }
+.card p { margin:0; color: var(--muted); }
+.card.skeleton { height:96px; border-color:var(--line);
+        background: linear-gradient(100deg, var(--card) 30%, #1b2347 50%, var(--card) 70%); background-size:300% 100%;
+        animation: shimmer 1.3s linear infinite; }
+.card.skeleton * { visibility:hidden; }
+
+/* 4. Toast panel: slide in, auto-hide progress bar, slide out */
+#toasts { position:fixed; right:16px; bottom:16px; display:grid; gap:10px; max-width: calc(100vw - 32px); }
+.toast { position:relative; overflow:hidden; min-width:240px; padding:12px 40px 14px 14px; background:var(--card);
+         border:1px solid var(--line); border-left:4px solid var(--blue); border-radius:12px;
+         box-shadow:0 10px 30px rgba(0,0,0,.45); animation: slideIn .35s var(--ease) both; }
+.toast.success { border-left-color: var(--ok); color: var(--ok); }
+.toast.error { border-left-color: var(--err); color: var(--err); }
+.toast span { color: var(--text); }
+.toast .close { position:absolute; top:6px; right:6px; width:28px; height:28px; border:0; border-radius:6px;
+                background:none; color:var(--muted); font-size:1.1rem; cursor:pointer; }
+.toast .close:hover { background: var(--line); color: var(--text); }
+.toast .bar { position:absolute; left:0; bottom:0; height:3px; width:100%; background: currentColor;
+              transform-origin:left; animation: drain 3500ms linear forwards; }
+.toast.leaving { animation: slideOut .25s ease-in forwards; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes shimmer { from { background-position:100% 0; } to { background-position:-100% 0; } }
+@keyframes shake { 20%,60% { transform:translateX(-5px); } 40%,80% { transform:translateX(5px); } }
+@keyframes slideIn { from { opacity:0; transform:translateX(40px); } to { opacity:1; transform:none; } }
+@keyframes slideOut { to { opacity:0; transform:translateX(40px); } }
+@keyframes drain { to { transform: scaleX(0); } }
+
+/* Accessibility: turn off motion if the user asks */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration:.01ms !important; transition-duration:.01ms !important; }
+}

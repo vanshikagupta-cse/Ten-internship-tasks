@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task 2 - CSS Micro-effects</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>CSS Micro-effects</h1>
+  <p class="sub">Try the buttons and the card.</p>
+
+  <div class="actions">
+    <button class="btn" id="load">Load data</button>
+    <button class="btn" data-toast="success">Success toast</button>
+    <button class="btn" data-toast="error">Error toast</button>
+  </div>
+
+  <label class="field">Name
+    <input id="name" type="text" placeholder="Type here, then click Check">
+  </label>
+  <button class="btn" id="check">Check name</button>
+  <p id="msg" class="msg" role="alert"></p>
+
+  <section class="cards" id="cards">
+    <article class="card"><h3>Card one</h3><p>Hover me to see a lift effect.</p></article>
+    <article class="card"><h3>Card two</h3><p>The shadow and border change smoothly.</p></article>
+    <article class="card"><h3>Card three</h3><p>Small details make the UI feel alive.</p></article>
+  </section>
+</main>
+<div id="toasts" aria-live="polite"></div>
+<script src="script.js"></script>
+</body>
+</html>
