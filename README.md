@@ -1,3 +1,6 @@
+**Live demo:** 
+https://vanshikagupta-cse.github.io/day-1-landing-page/
+
 # Spoke & Co. landing page
 
 Day 1, Task 1: a responsive landing page for a fictional community bike repair co-op, built with semantic HTML, Flexbox, Grid and fluid typography.
