@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trail Notes</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header><h1>Trail Notes</h1></header>
+    <main>
+      <div class="grid">
+        <article class="card" tabindex="0" aria-expanded="false">
+          <h2>Ridge loop</h2>
+          <p>12 km, 3 h</p>
+          <p class="details">Steady climb with open views. Bring a windbreaker.</p>
+        </article>
+        <article class="card" tabindex="0" aria-expanded="false">
+          <h2>River path</h2>
+          <p>6 km, 1.5 h</p>
+          <p class="details">Flat and shaded. Good for a slow morning.</p>
+        </article>
+        <article class="card" tabindex="0" aria-expanded="false">
+          <h2>Quarry steps</h2>
+          <p>9 km, 2.5 h</p>
+          <p class="details">Short and steep. Best after a dry few days.</p>
+        </article>
+      </div>
+
+      <form id="form" novalidate>
+        <label for="email">Email address</label>
+        <input id="email" type="email" autocomplete="email" />
+        <p id="msg" role="status"></p>
+        <button type="submit">Subscribe</button>
+      </form>
+    </main>
+    <script type="module" src="./script.js"></script>
+  </body>
+</html>

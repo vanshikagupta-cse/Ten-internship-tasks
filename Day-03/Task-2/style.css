@@ -1,0 +1,35 @@
+* { box-sizing: border-box; }
+body { margin: 0; font: 1rem/1.5 system-ui, sans-serif; background: #f3f1ea; color: #1d2a24; }
+header, main { padding: 1rem; }
+
+/* Mobile first: the base styles are the phone layout (1 column) */
+.grid { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+.card { background: #fff; border: 1px solid #d9d5c7; border-radius: 10px; padding: 1rem; cursor: pointer; }
+.card h2 { margin: 0; font-size: 1.1rem; }
+.card p { margin: .25rem 0 0; }
+
+/* Details are hidden until tapped (touch) or hovered (mouse) */
+.details { max-height: 0; overflow: hidden; opacity: 0; transition: max-height .25s, opacity .25s; }
+.card.is-open .details { max-height: 8rem; opacity: 1; }
+.card:focus-visible { outline: 3px solid #2f6b4f; }
+
+form { display: grid; gap: .5rem; max-width: 28rem; margin-top: 1.5rem; }
+input, button { font: inherit; min-height: 44px; padding: .5rem .75rem; border-radius: 8px; } /* 44px touch target */
+input { border: 1px solid #9aa59e; }
+button { border: 0; background: #2f6b4f; color: #fff; }
+#msg { min-height: 1.5em; margin: 0; }
+#msg.error { color: #a12626; }
+#msg.ok { color: #2f6b4f; }
+
+/* Hover only on devices that really have a mouse, so phones don't get stuck hover states */
+@media (hover: hover) and (pointer: fine) {
+  .card:hover .details { max-height: 8rem; opacity: 1; }
+  .card:hover { border-color: #2f6b4f; }
+}
+
+/* Breakpoints only add on top, using min-width */
+@media (min-width: 600px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 960px) {
+  .grid { grid-template-columns: repeat(3, 1fr); }
+  header, main { max-width: 72rem; margin-inline: auto; }
+}
