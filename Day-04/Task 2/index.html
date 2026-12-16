@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="An accessible course page with keyboard-navigable tabs and a labelled contact form.">
+<title>Learn Web Accessibility</title>
+<style>
+:root { --bg:#ffffff; --fg:#1a1a1a; --muted:#4a4a4a; --accent:#0b4f9c; --accent-fg:#ffffff; --border:#767676; --error:#b00020; --focus:#b45309; }
+:root.hc { --bg:#000000; --fg:#ffffff; --muted:#e6e6e6; --accent:#ffe600; --accent-fg:#000000; --border:#ffffff; --error:#ff8a8a; --focus:#00e5ff; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:1.125rem/1.6 system-ui, sans-serif; }
+.skip { position:absolute; left:.5rem; top:-4rem; background:var(--accent); color:var(--accent-fg); padding:.5rem 1rem; z-index:10; }
+.skip:focus { top:.5rem; }
+header { display:flex; justify-content:space-between; align-items:center; padding:.75rem 1rem; border-bottom:1px solid var(--border); }
+nav a { color:var(--accent); margin-right:1rem; }
+main { max-width:42rem; margin:0 auto; padding:1rem; }
+main:focus { outline:none; }
+a { color:var(--accent); text-underline-offset:3px; }
+:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
+[role=tablist] { display:flex; gap:.25rem; border-bottom:2px solid var(--border); }
+[role=tab] { font:inherit; min-height:44px; padding:.5rem 1rem; background:transparent; color:var(--fg); border:2px solid transparent; border-bottom:0; cursor:pointer; }
+[role=tab][aria-selected=true] { background:var(--accent); color:var(--accent-fg); }
+[role=tabpanel] { padding:1rem 0; }
+.field { margin-bottom:1rem; display:flex; flex-direction:column; gap:.25rem; }
+label { font-weight:600; }
+input, textarea { font:inherit; min-height:44px; padding:.5rem; background:var(--bg); color:var(--fg); border:2px solid var(--border); border-radius:4px; }
+input[aria-invalid=true], textarea[aria-invalid=true] { border-color:var(--error); }
+.err { color:var(--error); margin:0; min-height:0; }
+button[type=submit], #theme { font:inherit; min-height:44px; min-width:44px; padding:.5rem 1rem; background:var(--accent); color:var(--accent-fg); border:2px solid var(--accent); border-radius:4px; cursor:pointer; }
+#theme { padding:.5rem; display:inline-flex; align-items:center; justify-content:center; }
+code { background:rgba(127,127,127,.2); padding:0 .25em; }
+@media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; scroll-behavior:auto !important; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header>
+  <nav aria-label="Primary">
+    <a href="#main" aria-current="page">Home</a>
+    <a href="#contact-heading">Contact</a>
+  </nav>
+  <button id="theme" type="button" aria-pressed="false" aria-label="High contrast mode">
+    <svg aria-hidden="true" focusable="false" width="18" height="18" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>
+  </button>
+</header>
+
+<main id="main" tabindex="-1">
+  <h1>Learn web accessibility</h1>
+
+  <div class="tabs">
+    <div role="tablist" aria-label="Course topics">
+      <button role="tab" id="tab-keys" aria-controls="panel-keys" aria-selected="true" tabindex="0">Keyboard</button>
+      <button role="tab" id="tab-aria" aria-controls="panel-aria" aria-selected="false" tabindex="-1">ARIA labels</button>
+      <button role="tab" id="tab-contrast" aria-controls="panel-contrast" aria-selected="false" tabindex="-1">Contrast</button>
+    </div>
+    <section role="tabpanel" id="panel-keys" aria-labelledby="tab-keys" tabindex="0">
+      <h2>Use the keyboard</h2>
+      <p>Everything you can click must be reachable with Tab. In the tab list above, use the arrow keys to move, and Home or End to jump to the first or last tab.</p>
+    </section>
+    <section role="tabpanel" id="panel-aria" aria-labelledby="tab-aria" tabindex="0" hidden>
+      <h2>Label what has no text</h2>
+      <p>Icon-only buttons need an <code>aria-label</code>. Prefer a visible <code>&lt;label&gt;</code> whenever there is room for one.</p>
+    </section>
+    <section role="tabpanel" id="panel-contrast" aria-labelledby="tab-contrast" tabindex="0" hidden>
+      <h2>Check contrast</h2>
+      <p>Body text needs a 4.5:1 ratio against its background. Large text and UI borders need 3:1.</p>
+    </section>
+  </div>
+
+  <h2 id="contact-heading">Contact us</h2>
+  <form id="contact" novalidate aria-labelledby="contact-heading">
+    <div class="field">
+      <label for="name">Name</label>
+      <input id="name" name="name" type="text" autocomplete="name" aria-describedby="name-err">
+      <p id="name-err" class="err"></p>
+    </div>
+    <div class="field">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="email" aria-describedby="email-err">
+      <p id="email-err" class="err"></p>
+    </div>
+    <div class="field">
+      <label for="message">Message</label>
+      <textarea id="message" name="message" rows="4" aria-describedby="message-err"></textarea>
+      <p id="message-err" class="err"></p>
+    </div>
+    <button type="submit">Send message</button>
+    <p id="status" role="status"></p>
+  </form>
+</main>
+<script>
+/* Pure accessibility helpers (browser: window.A11y, Node: require). */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.A11y = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  // Which tab should get focus after a key press (WAI-ARIA tabs pattern). Returns null for unrelated keys.
+  function nextTabIndex(current, key, count) {
+    if (!Number.isInteger(current) || !Number.isInteger(count) || count < 1) return null;
+    if (current < 0 || current >= count) return null;
+    switch (key) {
+      case "ArrowRight": return (current + 1) % count;
+      case "ArrowLeft": return (current - 1 + count) % count;
+      case "Home": return 0;
+      case "End": return count - 1;
+      default: return null;
+    }
+  }
+  // WCAG 2.x relative luminance and contrast ratio for "#rrggbb" colours.
+  function hexToRgb(hex) {
+    var m = /^#([0-9a-f]{6})$/i.exec(typeof hex === "string" ? hex.trim() : "");
+    if (!m) throw new Error("Invalid hex colour: " + hex);
+    var n = parseInt(m[1], 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function luminance(hex) {
+    var c = hexToRgb(hex).map(function (v) {
+      v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+  function contrastRatio(a, b) {
+    var l1 = luminance(a), l2 = luminance(b);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  }
+  // Validate the contact form. Returns { field: message } (empty object means valid).
+  function validateContact(v) {
+    var e = {}, name = (v && v.name || "").trim(), email = (v && v.email || "").trim(), msg = (v && v.message || "").trim();
+    if (!name) e.name = "Enter your name.";
+    if (!email) e.email = "Enter your email address.";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) e.email = "Enter an email like name@example.com.";
+    if (msg.length < 10) e.message = "Write at least 10 characters.";
+    return e;
+  }
+  return { nextTabIndex: nextTabIndex, contrastRatio: contrastRatio, validateContact: validateContact };
+});
+
+(function () {
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+  function select(i, focus) {
+    tabs.forEach(function (t, n) {
+      var on = n === i;
+      t.setAttribute("aria-selected", String(on));
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+    });
+    if (focus) tabs[i].focus();
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener("click", function () { select(i, false); });
+    t.addEventListener("keydown", function (e) {
+      var next = A11y.nextTabIndex(i, e.key, tabs.length);
+      if (next !== null) { e.preventDefault(); select(next, true); }
+    });
+  });
+
+  var theme = document.getElementById("theme");
+  theme.addEventListener("click", function () {
+    var on = theme.getAttribute("aria-pressed") !== "true";
+    theme.setAttribute("aria-pressed", String(on));
+    document.documentElement.classList.toggle("hc", on);
+  });
+
+  var form = document.getElementById("contact"), status = document.getElementById("status");
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var errors = A11y.validateContact({ name: form.name.value, email: form.email.value, message: form.message.value });
+    var first = null;
+    ["name", "email", "message"].forEach(function (f) {
+      var input = document.getElementById(f), out = document.getElementById(f + "-err");
+      out.textContent = errors[f] || "";
+      if (errors[f]) { input.setAttribute("aria-invalid", "true"); first = first || input; }
+      else input.removeAttribute("aria-invalid");
+    });
+    if (first) { status.textContent = "Fix the highlighted fields."; first.focus(); }
+    else { status.textContent = "Message sent. Thank you."; form.reset(); }
+  });
+})();
+
+</script>
+<script>
+
+// Self-tests: open index.html#test to run them. Results show at the bottom of the page.
+(function () {
+  if (location.hash !== "#test") return;
+  var out = [], fail = 0;
+  function eq(a, b, m) { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error((m || "") + " expected " + JSON.stringify(b) + " got " + JSON.stringify(a)); }
+  function ok(c, m) { if (!c) throw new Error(m || "assertion failed"); }
+  function test(name, fn) { try { fn(); out.push("PASS  " + name); } catch (e) { fail++; out.push("FAIL  " + name + " -> " + e.message); } }
+  
+  var A = A11y;
+  test("arrow keys wrap", function () {
+    eq(A.nextTabIndex(0, "ArrowRight", 3), 1); eq(A.nextTabIndex(2, "ArrowRight", 3), 0); eq(A.nextTabIndex(0, "ArrowLeft", 3), 2);
+  });
+  test("Home and End", function () { eq(A.nextTabIndex(1, "Home", 3), 0); eq(A.nextTabIndex(1, "End", 3), 2); });
+  test("bad input returns null", function () {
+    eq(A.nextTabIndex(0, "a", 3), null); eq(A.nextTabIndex(5, "Home", 3), null); eq(A.nextTabIndex("0", "Home", 3), null); eq(A.nextTabIndex(0, "Home", 0), null);
+  });
+  test("contrast maths", function () {
+    ok(Math.abs(A.contrastRatio("#000000", "#ffffff") - 21) < 0.01);
+    var threw = false; try { A.contrastRatio("red", "#fff"); } catch (e) { threw = true; } ok(threw);
+  });
+  var themes = {
+    default: { bg: "#ffffff", fg: "#1a1a1a", muted: "#4a4a4a", accent: "#0b4f9c", accentFg: "#ffffff", border: "#767676", error: "#b00020" },
+    highContrast: { bg: "#000000", fg: "#ffffff", muted: "#e6e6e6", accent: "#ffe600", accentFg: "#000000", border: "#ffffff", error: "#ff8a8a" }
+  };
+  Object.keys(themes).forEach(function (n) {
+    var t = themes[n];
+    test(n + ": text colours >= 4.5:1, borders >= 3:1", function () {
+      [[t.fg, t.bg], [t.muted, t.bg], [t.accent, t.bg], [t.accentFg, t.accent], [t.error, t.bg]].forEach(function (p) {
+        ok(A.contrastRatio(p[0], p[1]) >= 4.5, p[0] + " on " + p[1]);
+      });
+      ok(A.contrastRatio(t.border, t.bg) >= 3, "border");
+    });
+  });
+  test("form validation", function () {
+    eq(Object.keys(A.validateContact({})).sort(), ["email", "message", "name"]);
+    ok(/name@example\.com/.test(A.validateContact({ name: "A", email: "bad", message: "long enough message" }).email));
+    eq(A.validateContact({ name: "A", email: "a@b.co", message: "long enough message" }), {});
+    ok(A.validateContact({ name: "   ", email: "a@b.co", message: "long enough message" }).name);
+  });
+
+  out.push("", (out.length - fail) + " passed, " + fail + " failed");
+  var pre = document.createElement("pre"); pre.id = "results"; pre.setAttribute("role", "status");
+  pre.textContent = out.join("\n"); document.body.appendChild(pre);
+})();
+
+</script>
+</body>
+</html>
