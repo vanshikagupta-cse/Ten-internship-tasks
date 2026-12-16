@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reading list — saved state</title>
+<style>
+:root { --bg:#fbfaf7; --fg:#1d1d1b; --muted:#555; --line:#cfcac0; --accent:#0b5c66; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:1rem/1.5 system-ui, sans-serif; }
+main { max-width:40rem; margin:0 auto; padding:1.5rem 1rem 3rem; }
+.lede { color:var(--muted); }
+.controls { display:flex; flex-wrap:wrap; gap:.75rem 1rem; align-items:end; margin:1.5rem 0 1rem; }
+label { display:flex; flex-direction:column; gap:.25rem; font-weight:600; }
+label.check { flex-direction:row; align-items:center; gap:.5rem; }
+input[type=search], select, textarea { font:inherit; padding:.45rem .6rem; border:1px solid var(--line); border-radius:6px; background:#fff; }
+button { font:inherit; padding:.45rem .8rem; border:1px solid var(--accent); border-radius:6px; background:#fff; color:var(--accent); cursor:pointer; }
+button[aria-pressed=true] { background:var(--accent); color:#fff; }
+:focus-visible { outline:3px solid #b45309; outline-offset:2px; }
+ul { list-style:none; padding:0; margin:0; }
+li { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:.7rem 0; border-bottom:1px solid var(--line); }
+.note { margin-top:2rem; } .note textarea { width:100%; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Frontend reading list</h1>
+  <p class="lede">Your filters and bookmarks are remembered. Your draft note survives a refresh but not closing the tab.</p>
+
+  <section class="controls" aria-label="Filters">
+    <label>Search <input id="query" type="search" maxlength="60" autocomplete="off"></label>
+    <label>Topic
+      <select id="category">
+        <option value="all">All</option><option value="html">HTML</option><option value="css">CSS</option>
+        <option value="js">JavaScript</option><option value="a11y">Accessibility</option>
+      </select>
+    </label>
+    <label class="check"><input id="onlyBookmarks" type="checkbox"> Bookmarked only</label>
+    <button id="reset" type="button">Reset filters</button>
+  </section>
+
+  <p id="count" role="status"></p>
+  <ul id="list"></ul>
+
+  <section class="note">
+    <label for="note">Draft note (kept for this tab only)</label>
+    <textarea id="note" rows="3" maxlength="280"></textarea>
+    <p id="noteHint" role="status"></p>
+  </section>
+</main>
+<script>
+/* Persistence layer. Works in the browser (window.Store) and Node (require) so it can be unit tested. */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.Store = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  var PREFIX = "d4t1:";
+  var CATEGORIES = ["all", "html", "css", "js", "a11y"];
+  var DEFAULT_FILTERS = { category: "all", query: "", onlyBookmarks: false };
+  var MAX_QUERY = 60, MAX_NOTE = 280;
+
+  // ---- input checks: everything read from storage or typed by the user passes through these ----
+  function cleanText(v, max) {
+    if (typeof v !== "string") return "";
+    return v.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, max);
+  }
+  function sanitizeFilters(raw) {
+    var r = raw && typeof raw === "object" ? raw : {};
+    return {
+      category: CATEGORIES.indexOf(r.category) !== -1 ? r.category : DEFAULT_FILTERS.category,
+      query: cleanText(r.query, MAX_QUERY),
+      onlyBookmarks: r.onlyBookmarks === true
+    };
+  }
+  function sanitizeBookmarks(raw, validIds) {
+    if (!Array.isArray(raw)) return [];
+    var seen = {}, out = [];
+    raw.forEach(function (id) {
+      if (typeof id === "string" && !seen[id] && (!validIds || validIds.indexOf(id) !== -1)) {
+        seen[id] = true; out.push(id);
+      }
+    });
+    return out;
+  }
+  function toggleBookmark(list, id) {
+    return list.indexOf(id) === -1 ? list.concat(id) : list.filter(function (x) { return x !== id; });
+  }
+
+  // ---- storage wrapper: never throws (private mode, quota, corrupt JSON) ----
+  function createStore(backend) {
+    function read(key, fallback) {
+      try {
+        var raw = backend.getItem(PREFIX + key);
+        return raw === null ? fallback : JSON.parse(raw);
+      } catch (e) { return fallback; }
+    }
+    function write(key, value) {
+      try { backend.setItem(PREFIX + key, JSON.stringify(value)); return true; }
+      catch (e) { return false; }
+    }
+    return {
+      read: read, write: write,
+      remove: function (key) { try { backend.removeItem(PREFIX + key); } catch (e) {} }
+    };
+  }
+  function memoryBackend() {
+    var d = {};
+    return {
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(d, k) ? d[k] : null; },
+      setItem: function (k, v) { d[k] = String(v); },
+      removeItem: function (k) { delete d[k]; }
+    };
+  }
+
+  return {
+    CATEGORIES: CATEGORIES, DEFAULT_FILTERS: DEFAULT_FILTERS, MAX_NOTE: MAX_NOTE,
+    cleanText: cleanText, sanitizeFilters: sanitizeFilters, sanitizeBookmarks: sanitizeBookmarks,
+    toggleBookmark: toggleBookmark, createStore: createStore, memoryBackend: memoryBackend
+  };
+});
+
+(function () {
+  var ITEMS = [
+    { id: "a1", title: "Semantic HTML basics", cat: "html" },
+    { id: "a2", title: "Forms that validate well", cat: "html" },
+    { id: "a3", title: "CSS grid in practice", cat: "css" },
+    { id: "a4", title: "Custom properties for theming", cat: "css" },
+    { id: "a5", title: "Closures and scope", cat: "js" },
+    { id: "a6", title: "Fetch and error handling", cat: "js" },
+    { id: "a7", title: "Keyboard navigation patterns", cat: "a11y" },
+    { id: "a8", title: "Writing useful alt text", cat: "a11y" }
+  ];
+  var IDS = ITEMS.map(function (i) { return i.id; });
+
+  // localStorage: long-lived preferences. sessionStorage: short-lived drafts.
+  var persistent = Store.createStore(window.localStorage);
+  var session = Store.createStore(window.sessionStorage);
+
+  var filters = Store.sanitizeFilters(persistent.read("filters", null));
+  var bookmarks = Store.sanitizeBookmarks(persistent.read("bookmarks", []), IDS);
+
+  var $ = function (id) { return document.getElementById(id); };
+  var q = $("query"), cat = $("category"), only = $("onlyBookmarks"), note = $("note");
+
+  function save() {
+    persistent.write("filters", filters);
+    persistent.write("bookmarks", bookmarks);
+  }
+  function visible() {
+    var term = filters.query.toLowerCase();
+    return ITEMS.filter(function (i) {
+      return (filters.category === "all" || i.cat === filters.category) &&
+             (!term || i.title.toLowerCase().indexOf(term) !== -1) &&
+             (!filters.onlyBookmarks || bookmarks.indexOf(i.id) !== -1);
+    });
+  }
+  function render() {
+    var items = visible(), ul = $("list");
+    ul.textContent = "";
+    items.forEach(function (i) {
+      var on = bookmarks.indexOf(i.id) !== -1;
+      var li = document.createElement("li");
+      var span = document.createElement("span"); span.textContent = i.title;
+      var btn = document.createElement("button");
+      btn.type = "button"; btn.textContent = on ? "Bookmarked" : "Bookmark";
+      btn.setAttribute("aria-pressed", String(on));
+      btn.addEventListener("click", function () {
+        bookmarks = Store.toggleBookmark(bookmarks, i.id); save(); render();
+      });
+      li.append(span, btn); ul.appendChild(li);
+    });
+    $("count").textContent = items.length ? items.length + " of " + ITEMS.length + " shown"
+      : "Nothing matches. Clear the search or reset filters.";
+  }
+  function syncControls() { q.value = filters.query; cat.value = filters.category; only.checked = filters.onlyBookmarks; }
+
+  q.addEventListener("input", function () { filters = Store.sanitizeFilters({ category: filters.category, query: q.value, onlyBookmarks: filters.onlyBookmarks }); save(); render(); });
+  cat.addEventListener("change", function () { filters = Store.sanitizeFilters({ category: cat.value, query: filters.query, onlyBookmarks: filters.onlyBookmarks }); save(); render(); });
+  only.addEventListener("change", function () { filters = Store.sanitizeFilters({ category: filters.category, query: filters.query, onlyBookmarks: only.checked }); save(); render(); });
+  $("reset").addEventListener("click", function () { filters = Store.sanitizeFilters(null); save(); syncControls(); render(); });
+
+  note.value = Store.cleanText(session.read("note", ""), Store.MAX_NOTE);
+  note.addEventListener("input", function () {
+    var ok = session.write("note", Store.cleanText(note.value, Store.MAX_NOTE));
+    $("noteHint").textContent = ok ? "" : "Couldn't save the draft in this browser.";
+  });
+
+  syncControls(); render();
+})();
+
+</script>
+<script>
+
+// Self-tests: open index.html#test to run them. Results show at the bottom of the page.
+(function () {
+  if (location.hash !== "#test") return;
+  var out = [], fail = 0;
+  function eq(a, b, m) { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error((m || "") + " expected " + JSON.stringify(b) + " got " + JSON.stringify(a)); }
+  function ok(c, m) { if (!c) throw new Error(m || "assertion failed"); }
+  function test(name, fn) { try { fn(); out.push("PASS  " + name); } catch (e) { fail++; out.push("FAIL  " + name + " -> " + e.message); } }
+  
+  var S = Store;
+  test("bad filters fall back to defaults", function () {
+    eq(S.sanitizeFilters(null), S.DEFAULT_FILTERS);
+    eq(S.sanitizeFilters({ category: "hacked", query: 5, onlyBookmarks: "yes" }), S.DEFAULT_FILTERS);
+  });
+  test("query is trimmed, cleaned and capped", function () {
+    var f = S.sanitizeFilters({ category: "css", query: "  hi\u0000there " + "x".repeat(100), onlyBookmarks: true });
+    eq(f.category, "css"); ok(f.query.indexOf("\u0000") === -1); ok(f.query.length <= 60); eq(f.onlyBookmarks, true);
+  });
+  test("bookmarks: duplicates, non-strings, unknown ids removed", function () {
+    eq(S.sanitizeBookmarks(["a1", "a1", 3, "zz", "a2"], ["a1", "a2"]), ["a1", "a2"]);
+    eq(S.sanitizeBookmarks("nope", ["a1"]), []);
+  });
+  test("toggleBookmark adds then removes", function () {
+    var a = S.toggleBookmark([], "a1"); eq(a, ["a1"]); eq(S.toggleBookmark(a, "a1"), []);
+  });
+  test("store round-trips values", function () {
+    var s = S.createStore(S.memoryBackend());
+    eq(s.write("k", { a: 1 }), true); eq(s.read("k", null), { a: 1 }); eq(s.read("missing", "fb"), "fb");
+  });
+  test("store survives corrupt JSON", function () {
+    var b = S.memoryBackend(); b.setItem("d4t1:k", "{not json"); eq(S.createStore(b).read("k", "fb"), "fb");
+  });
+  test("store survives a throwing backend", function () {
+    var bad = { getItem: function () { throw 1; }, setItem: function () { throw 1; }, removeItem: function () { throw 1; } };
+    var s = S.createStore(bad); eq(s.write("k", 1), false); eq(s.read("k", "fb"), "fb"); s.remove("k");
+  });
+
+  out.push("", (out.length - fail) + " passed, " + fail + " failed");
+  var pre = document.createElement("pre"); pre.id = "results"; pre.setAttribute("role", "status");
+  pre.textContent = out.join("\n"); document.body.appendChild(pre);
+})();
+
+</script>
+</body>
+</html>
