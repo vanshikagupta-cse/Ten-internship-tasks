@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library dashboard</title>
+<style>
+:root{--bg:#f2f4f1;--card:#fff;--ink:#16231d;--muted:#44524b;--green:#1d5a47;--line:#c9d1cb;--err:#9b1c2e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{width:min(100% - 2rem,64rem);margin:0 auto;padding:1.5rem 0 3rem}
+h1{font:700 clamp(1.6rem,1.2rem + 2vw,2.4rem)/1.15 "Iowan Old Style","Palatino Linotype",Georgia,serif;margin:0 0 1rem}
+:focus-visible{outline:3px solid #b45309;outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.75rem;margin-bottom:1.25rem}
+.stat{background:var(--card);border:1px solid var(--line);padding:.75rem 1rem}
+.stat b{display:block;font-size:1.9rem;line-height:1.1}.stat span{color:var(--muted);font-size:.95rem}
+.filters{display:flex;flex-wrap:wrap;gap:.75rem;align-items:end;margin-bottom:.5rem}
+label{display:flex;flex-direction:column;gap:.2rem;font-weight:600;font-size:.95rem}
+input,select,button{font:inherit;min-height:44px;padding:.4rem .6rem;border:2px solid #767676;border-radius:4px;background:#fff;color:var(--ink)}
+button{cursor:pointer;border-color:var(--green);color:var(--green);font-weight:600}
+button.primary{background:var(--green);color:#fff}
+input[aria-invalid=true]{border-color:var(--err)}
+.grow{flex:1 1 14rem}
+#count{color:var(--muted);margin:.5rem 0}
+.table-wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;min-width:40rem}
+th,td{text-align:left;padding:.6rem .75rem;border-bottom:1px solid var(--line)}
+thead th{background:#e5ebe7}
+tbody th{font-weight:600}
+.badge{display:inline-block;padding:.1rem .6rem;border-radius:99px;font-size:.9rem;font-weight:600}
+.available{background:#d1e7dd;color:#0f5132}.borrowed{background:#fff3cd;color:#664d03}.overdue{background:#f8d7da;color:#842029}
+td button{min-height:36px;padding:.2rem .7rem}
+details{margin-top:1.25rem;background:var(--card);border:1px solid var(--line);padding:.75rem 1rem}
+summary{cursor:pointer;font-weight:700}
+#add{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:.75rem;margin-top:.75rem}
+.err{color:var(--err);font-size:.9rem;margin:.1rem 0 0}
+#add-status{font-weight:600}
+#app-error{background:#f8d7da;color:#842029;border:1px solid #842029;padding:.75rem 1rem;margin-bottom:1rem}
+#log{padding-left:1.1rem;font:.85rem/1.4 monospace;max-height:12rem;overflow:auto}
+#log .error{color:var(--err)}#log .warn{color:#664d03}
+#results{white-space:pre-wrap;padding:1rem;margin:1rem;background:#111;color:#e6ffe6;font:.9rem/1.4 monospace}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<main id="main">
+  <h1>Library dashboard</h1>
+  <div id="app-error" role="alert" hidden>Something went wrong while updating the list. Your books are safe. Details are in the problem log below.</div>
+
+  <section class="stats" aria-label="Summary">
+    <div class="stat"><b id="s-total">0</b><span>Books in catalogue</span></div>
+    <div class="stat"><b id="s-available">0</b><span>Available</span></div>
+    <div class="stat"><b id="s-borrowed">0</b><span>On loan</span></div>
+    <div class="stat"><b id="s-overdue">0</b><span>Overdue</span></div>
+  </section>
+
+  <section class="filters" aria-label="Filter books">
+    <label class="grow">Search title or author<input id="q" type="search" maxlength="60" autocomplete="off"></label>
+    <label>Genre<select id="genre"><option value="all">All genres</option></select></label>
+    <label>Status<select id="status"><option value="all">All</option><option value="available">Available</option><option value="borrowed">On loan</option><option value="overdue">Overdue</option></select></label>
+    <label>Sort by<select id="sort"><option value="title">Title</option><option value="author">Author</option><option value="year">Year (newest)</option></select></label>
+    <button id="reset" type="button">Reset</button>
+  </section>
+  <p id="count" role="status"></p>
+
+  <div class="table-wrap"><table>
+    <caption class="sr">Books</caption>
+    <thead><tr><th scope="col">Title</th><th scope="col">Author</th><th scope="col">Genre</th><th scope="col">Year</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+
+  <details id="add-box"><summary>Add a book</summary>
+    <form id="add" novalidate>
+      <div><label for="a-title">Title</label><input id="a-title" maxlength="100" aria-describedby="e-title"><p class="err" id="e-title"></p></div>
+      <div><label for="a-author">Author</label><input id="a-author" maxlength="100" aria-describedby="e-author"><p class="err" id="e-author"></p></div>
+      <div><label for="a-genre">Genre</label><select id="a-genre"></select></div>
+      <div><label for="a-year">Year</label><input id="a-year" type="number" aria-describedby="e-year"><p class="err" id="e-year"></p></div>
+      <div><button class="primary" type="submit">Add book</button></div>
+    </form>
+    <p id="add-status" role="status"></p>
+  </details>
+
+  <details id="log-box"><summary id="log-sum">Problem log (0)</summary>
+    <ul id="log"></ul><p id="log-empty">Nothing has gone wrong.</p>
+    <button id="clear-log" type="button">Clear log</button>
+  </details>
+</main>
+
+<script>
+/* ---------- Logger ---------- */
+var Log = (function () {
+  var entries = [], MAX = 50, subs = [];
+  function add(level, msg, ctx) {
+    var e = { time: new Date().toISOString(), level: level, msg: String(msg), ctx: ctx === undefined ? null : ctx };
+    entries.push(e); if (entries.length > MAX) entries.shift();
+    try { (console[level] || console.log)("[library] " + e.msg, e.ctx || ""); } catch (_) {}
+    subs.forEach(function (f) { try { f(entries.slice()); } catch (_) {} });
+    return e;
+  }
+  return {
+    error: function (m, c) { return add("error", m, c); },
+    warn: function (m, c) { return add("warn", m, c); },
+    info: function (m, c) { return add("info", m, c); },
+    entries: function () { return entries.slice(); },
+    clear: function () { entries.length = 0; subs.forEach(function (f) { try { f([]); } catch (_) {} }); },
+    subscribe: function (f) { subs.push(f); },
+    safe: function (fn, fallback, label) {
+      try { return fn(); }
+      catch (err) { add("error", (label || "Operation") + " failed: " + (err && err.message || err), { stack: err && err.stack }); return fallback; }
+    }
+  };
+})();
+window.addEventListener("error", function (e) { Log.error("Uncaught error: " + e.message, { file: e.filename, line: e.lineno }); });
+window.addEventListener("unhandledrejection", function (e) { Log.error("Unhandled promise rejection", { reason: String(e.reason) }); });
+
+/* ---------- Data helpers (pure, so they can be tested) ---------- */
+var GENRES = ["Fiction", "Science", "History", "Technology", "Poetry"];
+var KEY = "lib5:books", LOAN_DAYS = 14, DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+function clean(v, max) { return typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, max) : ""; }
+function todayISO() { return new Date().toISOString().slice(0, 10); }
+function addDays(iso, n) { var d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function statusOf(b, today) { return !b.due ? "available" : (b.due < today ? "overdue" : "borrowed"); }
+
+// Returns { errors, book }. errors is empty when the input is valid.
+function validateBook(raw, thisYear) {
+  var r = raw && typeof raw === "object" ? raw : {}, errors = {};
+  var title = clean(r.title, 100), author = clean(r.author, 100), year = Number(r.year);
+  if (!title) errors.title = "Enter the book's title.";
+  if (!author) errors.author = "Enter the author's name.";
+  if (GENRES.indexOf(r.genre) === -1) errors.genre = "Choose a genre.";
+  if (r.year === "" || r.year == null || !Number.isInteger(year) || year < 1400 || year > thisYear) errors.year = "Enter a year between 1400 and " + thisYear + ".";
+  var due = r.due == null ? null : r.due;
+  if (due !== null && (typeof due !== "string" || !DATE_RE.test(due))) errors.due = "Invalid due date.";
+  return { errors: errors, book: { id: typeof r.id === "string" ? r.id : "", title: title, author: author, genre: r.genre, year: year, due: due } };
+}
+// Keep valid records, drop and log the rest, so one bad record cannot break the dashboard.
+function sanitizeBooks(raw, thisYear) {
+  if (!Array.isArray(raw)) { Log.warn("Saved books were not a list; ignoring them"); return []; }
+  var out = [], ids = {}, skipped = 0;
+  raw.forEach(function (item, i) {
+    var v = validateBook(item, thisYear);
+    if (Object.keys(v.errors).length || !v.book.id || ids[v.book.id]) { skipped++; Log.warn("Skipped invalid book record #" + i, { problems: Object.keys(v.errors) }); return; }
+    ids[v.book.id] = true; out.push(v.book);
+  });
+  return out;
+}
+function seedBooks(today) {
+  var s = [["Fiction","The Salt Road","Nadia Rahman",2021,null],["Fiction","Night Tides","Ines Duarte",2019,5],["Fiction","A Quiet Harbor","Omar Hale",2008,-3],
+    ["Science","Small Worlds","Priya Menon",2017,null],["Science","The Deep Clock","Jon Berg",2012,9],["History","Paper Kingdoms","Li Wen",2015,null],
+    ["History","Roads of Salt","Marta Kowal",1998,-8],["Technology","Small Engines","Tom Okafor",2023,null],["Technology","Plain Networks","Aisha Khan",2020,12],
+    ["Poetry","Low Tide Poems","Elena Rossi",2005,null],["Poetry","Lantern Verses","Kofi Mensah",2011,null],["Fiction","The Cartographer's Dog","Sam Reyes",2022,null]];
+  return s.map(function (r, i) { return { id: "seed" + i, genre: r[0], title: r[1], author: r[2], year: r[3], due: r[4] === null ? null : addDays(today, r[4]) }; });
+}
+function filterBooks(books, f, today) {
+  var q = clean(f.q, 60).toLowerCase();
+  var list = books.filter(function (b) {
+    return (f.genre === "all" || b.genre === f.genre) && (f.status === "all" || statusOf(b, today) === f.status) &&
+      (!q || b.title.toLowerCase().indexOf(q) !== -1 || b.author.toLowerCase().indexOf(q) !== -1);
+  });
+  list.sort(function (a, b) { return f.sort === "year" ? b.year - a.year : String(a[f.sort] || a.title).localeCompare(String(b[f.sort] || b.title)); });
+  return list;
+}
+function statsOf(books, today) {
+  var s = { total: books.length, available: 0, borrowed: 0, overdue: 0 };
+  books.forEach(function (b) { var st = statusOf(b, today); if (st === "available") s.available++; else { s.borrowed++; if (st === "overdue") s.overdue++; } });
+  return s;
+}
+function loadBooks(storage, today) {
+  return Log.safe(function () {
+    var raw = storage.getItem(KEY);
+    if (raw === null) return seedBooks(today);
+    var list = sanitizeBooks(JSON.parse(raw), Number(today.slice(0, 4)));
+    if (!list.length) { Log.warn("No usable saved books; loading the starter catalogue"); return seedBooks(today); }
+    return list;
+  }, seedBooks(today), "Loading saved books");
+}
+function saveBooks(storage, books) {
+  return Log.safe(function () { storage.setItem(KEY, JSON.stringify(books)); return true; }, false, "Saving books");
+}
+
+/* ---------- UI ---------- */
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var today = todayISO(), thisYear = Number(today.slice(0, 4)), FAILED = {};
+  var storage = Log.safe(function () { return window.localStorage; }, { getItem: function () { return null; }, setItem: function () { throw new Error("storage unavailable"); } }, "Opening storage");
+  var books = loadBooks(storage, today);
+  var f = { q: "", genre: "all", status: "all", sort: "title" };
+
+  GENRES.forEach(function (g) {
+    ["genre", "a-genre"].forEach(function (id) { var o = document.createElement("option"); o.value = o.textContent = g; $(id).appendChild(o); });
+  });
+
+  function render() {
+    var r = Log.safe(function () {
+      var s = statsOf(books, today);
+      $("s-total").textContent = s.total; $("s-available").textContent = s.available; $("s-borrowed").textContent = s.borrowed; $("s-overdue").textContent = s.overdue;
+      var list = filterBooks(books, f, today), tb = $("rows");
+      tb.textContent = "";
+      list.forEach(function (b) {
+        var st = statusOf(b, today), tr = document.createElement("tr");
+        var th = document.createElement("th"); th.scope = "row"; th.textContent = b.title; tr.appendChild(th);
+        [b.author, b.genre, b.year].forEach(function (v) { var td = document.createElement("td"); td.textContent = v; tr.appendChild(td); });
+        var tdS = document.createElement("td"), badge = document.createElement("span");
+        badge.className = "badge " + st; badge.textContent = st === "available" ? "Available" : st === "borrowed" ? "Due " + b.due : "Overdue since " + b.due;
+        tdS.appendChild(badge); tr.appendChild(tdS);
+        var tdA = document.createElement("td"), btn = document.createElement("button");
+        btn.type = "button"; btn.textContent = st === "available" ? "Borrow" : "Return";
+        btn.setAttribute("aria-label", btn.textContent + " " + b.title);
+        btn.addEventListener("click", function () { toggle(b.id); });
+        tdA.appendChild(btn); tr.appendChild(tdA); tb.appendChild(tr);
+      });
+      $("count").textContent = list.length ? "Showing " + list.length + " of " + books.length + " books" : "No books match. Clear the search or press Reset.";
+      return true;
+    }, FAILED, "Rendering the dashboard");
+    $("app-error").hidden = r !== FAILED;
+  }
+  function toggle(id) {
+    Log.safe(function () {
+      var b = books.filter(function (x) { return x.id === id; })[0];
+      if (!b) throw new Error("Book not found: " + id);
+      b.due = b.due ? null : addDays(today, LOAN_DAYS);
+      if (!saveBooks(storage, books)) $("add-status").textContent = "Changes could not be saved in this browser.";
+    }, null, "Borrow/return");
+    render();
+  }
+  function bind(id, ev, key, getter) { $(id).addEventListener(ev, function () { f[key] = getter($(id)); render(); }); }
+  bind("q", "input", "q", function (e) { return e.value; });
+  bind("genre", "change", "genre", function (e) { return e.value; });
+  bind("status", "change", "status", function (e) { return e.value; });
+  bind("sort", "change", "sort", function (e) { return e.value; });
+  $("reset").addEventListener("click", function () {
+    f = { q: "", genre: "all", status: "all", sort: "title" };
+    $("q").value = ""; $("genre").value = "all"; $("status").value = "all"; $("sort").value = "title"; render();
+  });
+
+  $("add").addEventListener("submit", function (e) {
+    e.preventDefault();
+    Log.safe(function () {
+      var v = validateBook({ id: "u" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), title: $("a-title").value, author: $("a-author").value, genre: $("a-genre").value, year: $("a-year").value, due: null }, thisYear);
+      var first = null;
+      ["title", "author", "year"].forEach(function (k) {
+        var input = $("a-" + k); $("e-" + k).textContent = v.errors[k] || "";
+        if (v.errors[k]) { input.setAttribute("aria-invalid", "true"); first = first || input; } else input.removeAttribute("aria-invalid");
+      });
+      if (first) { $("add-status").textContent = "Fix the highlighted fields."; Log.warn("Add-book rejected by validation", { fields: Object.keys(v.errors) }); first.focus(); return; }
+      books.push(v.book);
+      $("add-status").textContent = saveBooks(storage, books) ? "Added “" + v.book.title + "”." : "Added, but it could not be saved in this browser.";
+      $("add").reset(); render();
+    }, null, "Add book");
+  });
+
+  Log.subscribe(function (entries) {
+    $("log-sum").textContent = "Problem log (" + entries.length + ")";
+    $("log-empty").hidden = entries.length > 0;
+    var ul = $("log"); ul.textContent = "";
+    entries.slice().reverse().forEach(function (e) { var li = document.createElement("li"); li.className = e.level; li.textContent = e.time.slice(11, 19) + " " + e.level.toUpperCase() + " " + e.msg; ul.appendChild(li); });
+  });
+  $("clear-log").addEventListener("click", function () { Log.clear(); });
+  render();
+  window.__render = render; // used by tests
+})();
+
+/* ---------- Tests: open index.html#test ---------- */
+(function () {
+  if (location.hash !== "#test") return;
+  var out = [], fail = 0, T = "2026-12-16", Y = 2026;
+  function eq(a, b) { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error("expected " + JSON.stringify(b) + " got " + JSON.stringify(a)); }
+  function ok(c, m) { if (!c) throw new Error(m || "assertion failed"); }
+  function test(n, f) { try { f(); out.push("PASS  " + n); } catch (e) { fail++; out.push("FAIL  " + n + " -> " + e.message); } }
+  var oc = { error: console.error, warn: console.warn, info: console.info };
+  console.error = console.warn = console.info = function () {};
+  var good = { id: "x1", title: "Dune", author: "Frank Herbert", genre: "Fiction", year: 1965, due: null };
+  function mem() { var d = {}; return { getItem: function (k) { return k in d ? d[k] : null; }, setItem: function (k, v) { d[k] = String(v); } }; }
+
+  test("addDays crosses month and year", function () { eq(addDays("2026-12-30", 3), "2027-01-02"); eq(addDays("2026-03-01", -1), "2026-02-28"); });
+  test("statusOf: available / borrowed / overdue", function () {
+    eq(statusOf({ due: null }, T), "available"); eq(statusOf({ due: "2026-12-16" }, T), "borrowed"); eq(statusOf({ due: "2026-12-15" }, T), "overdue");
+  });
+  test("validateBook accepts a good book", function () { eq(validateBook(good, Y).errors, {}); });
+  test("validateBook rejects empty title/author, bad genre", function () {
+    var e = validateBook({ title: "  ", author: "", genre: "Cooking", year: 2000 }, Y).errors; ok(e.title && e.author && e.genre);
+  });
+  test("validateBook rejects bad years", function () {
+    [1200, 3000, "abc", "", null, 1999.5].forEach(function (y) { ok(validateBook({ title: "a", author: "b", genre: "Fiction", year: y }, Y).errors.year, String(y)); });
+  });
+  test("validateBook survives null / wrong types", function () { ok(Object.keys(validateBook(null, Y).errors).length >= 3); ok(validateBook({ title: 5 }, Y).errors.title); });
+  test("validateBook strips control characters and caps length", function () {
+    var b = validateBook({ title: "A\u0000B" + "x".repeat(200), author: "c", genre: "Poetry", year: 2000 }, Y).book; ok(b.title.indexOf("\u0000") === -1 && b.title.length <= 100);
+  });
+  test("sanitizeBooks drops bad and duplicate records and logs them", function () {
+    Log.clear(); var l = sanitizeBooks([good, { title: "" }, 7, null, good], Y);
+    eq(l.length, 1); eq(Log.entries().length, 4);
+  });
+  test("sanitizeBooks: non-array input gives empty list", function () { eq(sanitizeBooks({ a: 1 }, Y), []); });
+  test("filterBooks: search is case-insensitive on title and author", function () {
+    var b = seedBooks(T); eq(filterBooks(b, { q: "SALT", genre: "all", status: "all", sort: "title" }, T).length, 2); eq(filterBooks(b, { q: "li wen", genre: "all", status: "all", sort: "title" }, T).length, 1);
+  });
+  test("filterBooks: genre + status combine", function () {
+    var r = filterBooks(seedBooks(T), { q: "", genre: "History", status: "overdue", sort: "title" }, T); eq(r.length, 1); eq(r[0].title, "Roads of Salt");
+  });
+  test("filterBooks: sorts by title, author and year", function () {
+    var b = seedBooks(T), t = filterBooks(b, { q: "", genre: "all", status: "all", sort: "title" }, T).map(function (x) { return x.title; });
+    eq(t, t.slice().sort(function (a, c) { return a.localeCompare(c); }));
+    eq(filterBooks(b, { q: "", genre: "all", status: "all", sort: "year" }, T)[0].year, 2023);
+  });
+  test("filterBooks: no match returns empty list", function () { eq(filterBooks(seedBooks(T), { q: "zzzz", genre: "all", status: "all", sort: "title" }, T), []); });
+  test("statsOf counts add up", function () { var s = statsOf(seedBooks(T), T); eq(s.total, 12); eq(s.available + s.borrowed, 12); eq(s.overdue, 2); });
+  test("loadBooks: empty storage gives starter catalogue", function () { eq(loadBooks(mem(), T).length, 12); });
+  test("loadBooks: corrupt JSON falls back and logs", function () {
+    Log.clear(); var m = mem(); m.setItem(KEY, "{oops"); eq(loadBooks(m, T).length, 12); ok(Log.entries().some(function (e) { return e.level === "error"; }));
+  });
+  test("loadBooks: throwing storage falls back", function () { eq(loadBooks({ getItem: function () { throw new Error("denied"); } }, T).length, 12); });
+  test("save then load round-trips", function () { var m = mem(); eq(saveBooks(m, [good]), true); eq(loadBooks(m, T).length, 1); });
+  test("saveBooks returns false (no crash) when storage is full", function () { eq(saveBooks({ setItem: function () { throw new Error("quota"); } }, [good]), false); });
+  test("a failing render shows the error banner instead of crashing", function () {
+    var tb = document.getElementById("rows"), real = Object.getOwnPropertyDescriptor(Node.prototype, "textContent");
+    Object.defineProperty(tb, "textContent", { configurable: true, set: function () { throw new Error("DOM broke"); } });
+    Log.clear(); window.__render(); var shown = !document.getElementById("app-error").hidden; var logged = Log.entries().length === 1;
+    delete tb.textContent; window.__render();
+    ok(shown && logged && document.getElementById("app-error").hidden, "banner/log wrong");
+  });
+  test("typing in search updates the table immediately", function () {
+    var q = document.getElementById("q"); q.value = "plain"; q.dispatchEvent(new Event("input"));
+    var n = document.getElementById("rows").children.length; q.value = ""; q.dispatchEvent(new Event("input")); eq(n, 1);
+  });
+  test("Log.safe falls back and keeps the last 50", function () {
+    Log.clear(); eq(Log.safe(function () { throw new Error("x"); }, 7, "T"), 7); for (var i = 0; i < 80; i++) Log.warn("w"); eq(Log.entries().length, 50);
+  });
+  console.error = oc.error; console.warn = oc.warn; console.info = oc.info;
+  Log.clear(); window.__render();
+  out.push("", (out.length - fail) + " passed, " + fail + " failed");
+  var pre = document.createElement("pre"); pre.id = "results"; pre.setAttribute("role", "status"); pre.textContent = out.join("\n"); document.body.appendChild(pre);
+})();
+</script>
+</body>
+</html>
