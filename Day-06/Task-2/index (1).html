@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library Management System – CSS Micro-effects</title>
+<style>
+  :root { --paper:#f3ecdc; --ink:#2b2118; --rule:#b9a98a; --accent:#7a2e1d; --card:#fffaf0; --ok:#2d6a2d; --bad:#a0231a; }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:1.5rem 1rem 6rem; background:var(--paper); color:var(--ink); font-family:Georgia, serif; line-height:1.5; }
+  main { max-width:760px; margin:0 auto; }
+  h1 { font-size:1.8rem; margin:0 0 .25rem; }
+  .bar { display:flex; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:1rem; }
+
+  /* ---- Micro-interaction 1: press + hover on buttons ---- */
+  .btn { padding:.55rem 1rem; font:inherit; background:var(--accent); color:#fff; border:0; cursor:pointer;
+         transition: transform .12s ease, box-shadow .2s ease, background .2s ease; }
+  .btn:hover { box-shadow:0 3px 0 #4d1b10; transform:translateY(-1px); }
+  .btn:active { transform:translateY(1px) scale(.98); box-shadow:none; }
+  .btn:focus-visible { outline:3px solid #c9892b; outline-offset:2px; }
+  .btn[aria-pressed="true"] { background:var(--ok); }
+
+  /* ---- Micro-interaction 2: loading transition (skeleton shimmer, then fade to content) ---- */
+  .book { display:flex; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:.6rem; padding:.75rem 1rem;
+          background:var(--card); border:1px solid var(--rule); border-left:5px solid var(--accent); min-height:4.2rem; }
+  .book h2 { font-size:1.05rem; margin:0; }
+  .book p { margin:0; font-size:.9rem; color:#5d4d3b; }
+  .book .content { opacity:0; transition:opacity .35s ease; }
+  .book.ready .content { opacity:1; }
+  .book.loading { position:relative; overflow:hidden; }
+  .book.loading::after { content:""; position:absolute; inset:0;
+    background:linear-gradient(100deg, transparent 30%, rgba(122,46,29,.12) 50%, transparent 70%);
+    transform:translateX(-100%); animation:shimmer 1.2s infinite; }
+  @keyframes shimmer { to { transform:translateX(100%); } }
+
+  /* ---- Micro-interaction 3: toast panels (slide in, slide out) ---- */
+  #toasts { position:fixed; right:1rem; bottom:1rem; display:grid; gap:.5rem; width:min(320px, calc(100vw - 2rem)); }
+  .toast { padding:.7rem 1rem; background:var(--ink); color:#fff; border-left:5px solid var(--ok);
+           animation:toast-in .3s cubic-bezier(.2,.8,.2,1) both; overflow-wrap:anywhere; }
+  .toast.error { border-left-color:var(--bad); }
+  .toast.leaving { animation:toast-out .25s ease forwards; }
+  @keyframes toast-in  { from { opacity:0; transform:translateX(24px); } }
+  @keyframes toast-out { to   { opacity:0; transform:translateX(24px); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+  }
+  details { margin-top:2rem; border-top:1px solid var(--rule); padding-top:1rem; }
+  #tests li { font-family:monospace; font-size:.85rem; list-style:none; }
+  #tests .pass::before { content:"PASS  "; color:var(--ok); }
+  #tests .fail::before { content:"FAIL  "; color:var(--bad); }
+</style>
+</head>
+<body>
+<main>
+  <div class="bar">
+    <h1>Library Catalogue</h1>
+    <button class="btn" id="reload">Reload list</button>
+  </div>
+  <div id="list"></div>
+
+  <details>
+    <summary>Edge-case tests (empty, very large, wrong type)</summary>
+    <ul id="tests"></ul>
+  </details>
+</main>
+<div id="toasts" role="status" aria-live="polite"></div>
+
+<script>
+/* ---------- Module: toast ---------- */
+const TOAST_MAX_LENGTH = 120, TOAST_MS = 3000;
+
+// Returns the toast element, or null if the message is invalid. Never throws.
+function showToast(message, type = "ok", host = document.getElementById("toasts")) {
+  if (typeof message !== "string") return null;       // wrong type
+  const text = message.trim();
+  if (!text) return null;                             // empty
+  const el = document.createElement("div");
+  el.className = "toast" + (type === "error" ? " error" : "");
+  el.textContent = text.length > TOAST_MAX_LENGTH ? text.slice(0, TOAST_MAX_LENGTH - 1) + "…" : text; // very large
+  host.append(el);
+  setTimeout(() => {
+    el.classList.add("leaving");
+    el.addEventListener("animationend", () => el.remove(), { once:true });
+    setTimeout(() => el.remove(), 400); // fallback if animations are off
+  }, TOAST_MS);
+  return el;
+}
+
+/* ---------- Module: loading transition ---------- */
+// Shows a shimmer while the promise runs, then fades the content in.
+async function withLoading(el, task) {
+  el.classList.add("loading"); el.classList.remove("ready");
+  try { return await task(); }
+  finally { el.classList.remove("loading"); el.classList.add("ready"); }
+}
+
+/* ---------- Module: borrow toggle ---------- */
+function toggleBorrow(btn, title) {
+  const on = btn.getAttribute("aria-pressed") !== "true";
+  btn.setAttribute("aria-pressed", String(on));
+  btn.textContent = on ? "Borrowed" : "Borrow";
+  showToast(on ? `Borrowed “${title}”` : `Returned “${title}”`);
+}
+
+/* ---------- Demo data ---------- */
+const BOOKS = [
+  { title:"Dune", author:"Frank Herbert" },
+  { title:"The Left Hand of Darkness", author:"Ursula K. Le Guin" },
+  { title:"Kindred", author:"Octavia E. Butler" },
+];
+const fakeLoad = () => new Promise(r => setTimeout(() => r(BOOKS), 900));
+
+function buildRow(b) {
+  const row = document.createElement("div"); row.className = "book";
+  const content = document.createElement("div"); content.className = "content";
+  const h = document.createElement("h2"); h.textContent = b.title;
+  const p = document.createElement("p"); p.textContent = b.author;
+  content.append(h, p);
+  const btn = document.createElement("button"); btn.className = "btn"; btn.textContent = "Borrow";
+  btn.setAttribute("aria-pressed", "false");
+  btn.addEventListener("click", () => toggleBorrow(btn, b.title));
+  row.append(content, btn);
+  return row;
+}
+
+async function loadList() {
+  const list = document.getElementById("list");
+  list.replaceChildren(...BOOKS.map(() => { const s = document.createElement("div"); s.className = "book loading"; return s; }));
+  try {
+    const books = await fakeLoad();
+    const rows = books.map(buildRow);
+    list.replaceChildren(...rows);
+    rows.forEach(r => withLoading(r, async () => {}));
+  } catch {
+    list.textContent = "Could not load books.";
+    showToast("Could not load books.", "error");
+  }
+}
+document.getElementById("reload").addEventListener("click", loadList);
+loadList();
+
+/* ---------- Tests ---------- */
+(function runTests() {
+  const out = document.getElementById("tests");
+  const log = (name, pass) => {
+    const li = document.createElement("li"); li.className = pass ? "pass" : "fail"; li.textContent = name; out.append(li);
+    console[pass ? "log" : "error"](`${pass ? "PASS" : "FAIL"}: ${name}`);
+  };
+  const host = document.createElement("div"); // isolated host so tests don't show real toasts
+  log("empty message ignored", showToast("", "ok", host) === null);
+  log("whitespace message ignored", showToast("   ", "ok", host) === null);
+  for (const bad of [null, undefined, 7, {}, []])
+    log(`wrong type ignored: ${JSON.stringify(bad)}`, showToast(bad, "ok", host) === null);
+  const big = showToast("x".repeat(5000), "ok", host);
+  log("very large message truncated", big && big.textContent.length === TOAST_MAX_LENGTH);
+  log("error type adds error class", showToast("oops", "error", host).classList.contains("error"));
+  log("unknown type falls back to normal", !showToast("hi", "weird", host).classList.contains("error"));
+  log("HTML in message stays plain text", showToast("<b>hi</b>", "ok", host).children.length === 0);
+})();
+</script>
+</body>
+</html>
